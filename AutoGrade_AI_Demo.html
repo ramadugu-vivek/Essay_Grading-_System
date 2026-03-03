@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoGrade AI | Academic Evaluation Portal</title>
+    <!-- Dependencies -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --brand-primary: #4F46E5;
+            --brand-secondary: #06B6D4;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            scroll-behavior: smooth;
+            margin: 0;
+        }
+
+        h1,
+        h2,
+        h3 {
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-nav {
+            background: rgba(15, 23, 42, 0.7);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .card-premium {
+            background: white;
+            border: 1px solid #E2E8F0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .dark .card-premium {
+            background: #1E293B;
+            border-color: #334155;
+        }
+
+        .card-premium:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-secondary) 100%);
+            transition: transform 0.2s;
+        }
+
+        .btn-gradient:active {
+            transform: scale(0.96);
+        }
+
+        .input-elegant {
+            background: #F1F5F9;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .dark .input-elegant {
+            background: #334155;
+        }
+
+        .input-elegant:focus {
+            background: white;
+            border-color: var(--brand-primary);
+        }
+
+        .dark .input-elegant:focus {
+            background: #1E293B;
+        }
+
+        .score-circle {
+            transition: stroke-dashoffset 2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #error-display {
+            display: none;
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            color: #b91c1c;
+            padding: 20px;
+            border-radius: 12px;
+            z-index: 10000;
+            max-width: 400px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body class="bg-[#F8FAFC] text-[#1E293B] dark:bg-[#0F172A] dark:text-[#F1F5F9] transition-colors duration-500">
+    <div id="error-display">
+        <h4 class="font-bold mb-2">Something went wrong (JS Error)</h4>
+        <p id="error-message" class="text-sm"></p>
+    </div>
+    <div id="root">
+        <div class="flex items-center justify-center min-h-screen">
+            <div class="text-center">
+                <div
+                    class="w-16 h-16 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4">
+                </div>
+                <p class="text-slate-500 font-bold">Initializing Application...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.onerror = function (msg, url, lineNo, columnNo, error) {
+            document.getElementById('error-display').style.display = 'block';
+            document.getElementById('error-message').innerText = msg + ' at line ' + lineNo;
+            console.error(error);
+            return false;
+        };
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [view, setView] = useState('landing');
+            const [theme, setTheme] = useState('light');
+            const [submissions, setSubmissions] = useState([
+                { id: 1, title: "Ethics of Artificial Intelligence", date: "Feb 28, 2024", score: 92, status: "Graded" },
+                { id: 2, title: "Sustainable Energy Solutions", date: "Jan 15, 2024", score: 84, status: "Graded" },
+            ]);
+
+            useEffect(() => {
+                const savedTheme = localStorage.getItem('theme') || 'light';
+                setTheme(savedTheme);
+                if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+            }, []);
+
+            const toggleTheme = () => {
+                const newTheme = theme === 'light' ? 'dark' : 'light';
+                setTheme(newTheme);
+                localStorage.setItem('theme', newTheme);
+                document.documentElement.classList.toggle('dark');
+            };
+
+            const navigate = (v) => setView(v);
+            const login = (role) => {
+                setUser({ name: role === 'student' ? 'James Peterson' : 'Prof. Elena Vance', role });
+                navigate(role === 'student' ? 'dashboard' : 'teacher');
+            };
+            const logout = () => { setUser(null); navigate('landing'); };
+
+            return (
+                <div className="min-h-screen">
+                    <Navbar user={user} navigate={navigate} logout={logout} toggleTheme={toggleTheme} theme={theme} />
+                    <main className="container mx-auto px-6 max-w-7xl pt-24 pb-20">
+                        {view === 'landing' && <Landing navigate={navigate} />}
+                        {view === 'login' && <Login onLogin={login} onBack={() => navigate('landing')} />}
+                        {view === 'dashboard' && <StudentDashboard user={user} submissions={submissions} navigate={navigate} />}
+                        {view === 'teacher' && <TeacherDashboard user={user} />}
+                        {view === 'editor' && <EssayEditor onSubmit={(s) => { setSubmissions([s, ...submissions]); navigate('results'); }} navigate={navigate} />}
+                        {view === 'results' && <Results navigate={navigate} />}
+                    </main>
+                </div>
+            );
+        };
+
+        const Navbar = ({ user, navigate, logout, toggleTheme, theme }) => (
+            <nav className="glass-nav fixed top-0 left-0 right-0 z-50 h-20 flex items-center px-8 justify-between">
+                <div className="flex items-center gap-3 cursor-pointer group" onClick={() => navigate('landing')}>
+                    <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg group-hover:rotate-6 transition-transform">A</div>
+                    <span className="text-xl font-extrabold tracking-tight">AutoGrade AI</span>
+                </div>
+                <div className="flex items-center gap-6">
+                    <button onClick={toggleTheme} className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:scale-110 transition-transform">
+                        {theme === 'light' ? '🌙' : '☀️'}
+                    </button>
+                    {user ? (
+                        <div className="flex items-center gap-4 border-l pl-6 border-slate-200 dark:border-slate-800">
+                            <span className="font-bold text-sm hidden sm:block">{user.name}</span>
+                            <button onClick={logout} className="text-red-500 font-bold text-sm">Logout</button>
+                        </div>
+                    ) : (
+                        <button onClick={() => navigate('login')} className="btn-gradient text-white px-6 py-2.5 rounded-xl font-bold shadow-lg shadow-indigo-500/20 active:scale-95 transition-all">Start Now</button>
+                    )}
+                </div>
+            </nav>
+        );
+
+        const Landing = ({ navigate }) => (
+            <div className="max-w-4xl mx-auto text-center mt-12 fade-in">
+                <div className="inline-block py-2 px-6 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-bold text-sm mb-6">INTUITIVE GRADING ENGINE</div>
+                <h1 className="text-6xl font-extrabold mb-8 leading-tight">Objective Evaluation for <br /><span className="text-indigo-600">Academic Excellence.</span></h1>
+                <p className="text-xl text-slate-500 dark:text-slate-400 mb-12 max-w-2xl mx-auto font-medium">Standardize grading across your institution with our AI-powered rubric analysis tool.</p>
+                <div className="flex justify-center gap-6">
+                    <button onClick={() => navigate('login')} className="btn-gradient text-white px-10 py-4 rounded-xl font-bold shadow-xl shadow-indigo-500/20 hover:scale-105 transition-all">Begin Assessment</button>
+                    <button onClick={() => navigate('login')} className="bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-10 py-4 rounded-xl font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 transition-all">Teacher Dashboard</button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-24">
+                    <ValueCard icon="🎯" title="Metric Driven" desc="Precise evaluation based on syntax and logic." />
+                    <ValueCard icon="⚡" title="Real-time" desc="Instant scoring and feedback cycle." />
+                    <ValueCard icon="🧠" title="Advanced AI" desc="Powered by LLM semantic understanding." />
+                </div>
+            </div>
+        );
+
+        const ValueCard = ({ icon, title, desc }) => (
+            <div className="card-premium p-8 rounded-3xl text-left border border-slate-200/50">
+                <div className="text-3xl mb-4">{icon}</div>
+                <h4 className="text-xl font-bold mb-2">{title}</h4>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">{desc}</p>
+            </div>
+        );
+
+        const Login = ({ onLogin, onBack }) => (
+            <div className="max-w-sm mx-auto fade-in mt-12">
+                <div className="card-premium p-10 rounded-[40px]">
+                    <h2 className="text-3xl font-extrabold mb-8 text-center">Portal Access</h2>
+                    <div className="space-y-4">
+                        <input type="email" placeholder="Email" className="w-full p-4 rounded-xl input-elegant outline-none font-medium" defaultValue="user@example.com" />
+                        <input type="password" placeholder="Password" className="w-full p-4 rounded-xl input-elegant outline-none font-medium" defaultValue="password" />
+                        <div className="flex gap-4 pt-4">
+                            <button onClick={() => onLogin('student')} className="flex-1 btn-gradient text-white py-4 rounded-xl font-bold shadow-lg shadow-indigo-500/20 active:scale-95 transition-all">Student</button>
+                            <button onClick={() => onLogin('teacher')} className="flex-1 bg-slate-900 dark:bg-slate-700 text-white py-4 rounded-xl font-bold active:scale-95 transition-all">Teacher</button>
+                        </div>
+                    </div>
+                </div>
+                <button onClick={onBack} className="w-full mt-6 text-slate-400 font-bold hover:text-indigo-600 transition-colors">← Back Home</button>
+            </div>
+        );
+
+        const StudentDashboard = ({ user, submissions, navigate }) => (
+            <div className="fade-in space-y-12">
+                <header className="flex justify-between items-center">
+                    <div>
+                        <h2 className="text-4xl font-extrabold tracking-tight">Welcome, {user.name.split(' ')[0]}</h2>
+                        <p className="text-slate-500 dark:text-slate-400 font-medium tracking-wide mt-1 uppercase text-xs">Student ID: #774291</p>
+                    </div>
+                    <button onClick={() => navigate('editor')} className="btn-gradient text-white px-8 py-3.5 rounded-xl font-bold shadow-xl shadow-indigo-500/20 hover:scale-105 active:scale-95 transition-all">
+                        + Submit New Work
+                    </button>
+                </header>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <StatBox label="Average Grade" value="88%" icon="📈" />
+                    <StatBox label="Pending" value="0" icon="⏳" />
+                    <StatBox label="Total Essays" value={submissions.length} icon="📄" />
+                    <StatBox label="Words Written" value="4,200" icon="✍️" />
+                </div>
+                <div className="card-premium rounded-[32px] overflow-hidden">
+                    <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                        <h3 className="text-xl font-bold">Submission History</h3>
+                        <span className="text-xs font-bold text-slate-400">Showing {submissions.length} results</span>
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {submissions.map(s => (
+                            <div key={s.id} onClick={() => navigate('results')} className="p-6 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group">
+                                <div className="flex items-center gap-5">
+                                    <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center text-xl bg-opacity-50">📄</div>
+                                    <div>
+                                        <p className="font-bold group-hover:text-indigo-600 transition-colors">{s.title}</p>
+                                        <p className="text-xs text-slate-400 font-semibold mt-1">{s.date}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-8">
+                                    <span className={`px-4 py-1.5 rounded-lg text-sm font-bold ${s.score >= 90 ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'}`}>
+                                        {s.score}/100
+                                    </span>
+                                    <span className="text-slate-300 group-hover:translate-x-1 transition-transform">→</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        );
+
+        const StatBox = ({ label, value, icon }) => (
+            <div className="card-premium p-8 rounded-3xl group">
+                <div className="flex justify-between items-start mb-4">
+                    <span className="text-3xl grayscale group-hover:grayscale-0 transition-all">{icon}</span>
+                    <span className="text-[10px] font-bold text-slate-400 tracking-widest uppercase">{label}</span>
+                </div>
+                <p className="text-3xl font-extrabold">{value}</p>
+            </div>
+        );
+
+        const EssayEditor = ({ onSubmit, navigate }) => {
+            const [title, setTitle] = useState('');
+            const [content, setContent] = useState('');
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const words = useMemo(() => content.trim() ? content.trim().split(/\s+/).length : 0, [content]);
+
+            const submit = () => {
+                if (words < 150) return alert('Minimum 150 words required.');
+                setIsSubmitting(true);
+                setTimeout(() => onSubmit({ id: Date.now(), title: title || 'Journal Entry', date: 'Mar 02, 2024', score: 86, status: 'Graded' }), 2000);
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto fade-in">
+                    {isSubmitting ? (
+                        <div className="text-center py-24">
+                            <div className="w-16 h-16 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
+                            <h2 className="text-3xl font-bold mb-2">Analyzing Semantics...</h2>
+                            <p className="text-slate-500">Checking for coherence, vocabulary, and relevance.</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-6">
+                            <div className="flex justify-between items-end">
+                                <h2 className="text-4xl font-extrabold">New Essay</h2>
+                                <div className={`px-5 py-2 rounded-xl text-sm font-bold ${words >= 150 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                                    {words} / 150 Words
+                                </div>
+                            </div>
+                            <input
+                                type="text"
+                                placeholder="Untitled Document"
+                                className="w-full p-6 rounded-2xl bg-white dark:bg-slate-800 outline-none text-2xl font-bold border-2 border-transparent focus:border-indigo-600/20 shadow-sm"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                            />
+                            <textarea
+                                placeholder="Start typing your academic submission..."
+                                className="w-full h-96 p-8 rounded-[32px] bg-white dark:bg-slate-800 outline-none text-lg font-medium leading-relaxed border-2 border-transparent focus:border-indigo-600/20 shadow-sm resize-none"
+                                value={content}
+                                onChange={(e) => setContent(e.target.value)}
+                            ></textarea>
+                            <div className="flex justify-between items-center pt-4">
+                                <button onClick={() => navigate('dashboard')} className="text-slate-400 font-bold">Discard</button>
+                                <button onClick={submit} className="btn-gradient text-white px-10 py-4 rounded-xl font-bold shadow-xl shadow-indigo-500/20 active:scale-95 transition-all">Submit for Review</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const Results = ({ navigate }) => (
+            <div className="fade-in max-w-5xl mx-auto space-y-12">
+                <header className="flex justify-between items-end">
+                    <div>
+                        <h2 className="text-4xl font-extrabold">Evaluation Report</h2>
+                        <p className="text-sm font-bold text-slate-400 tracking-widest uppercase mt-2">Submission Reference: #AF-9982</p>
+                    </div>
+                </header>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                    <div className="lg:col-span-1 card-premium p-10 rounded-[32px] flex flex-col items-center justify-center text-center">
+                        <div className="relative w-48 h-48 mb-8 flex items-center justify-center">
+                            <svg className="absolute inset-0 transform -rotate-90" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeWidth="8" className="text-slate-100 dark:text-slate-800" />
+                                <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeWidth="8" strokeDasharray="282.7" strokeDashoffset="39.5" className="text-indigo-600 score-circle" strokeLinecap="round" />
+                            </svg>
+                            <div><span className="text-5xl font-black block">86</span><span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Score</span></div>
+                        </div>
+                        <div className="bg-indigo-600 text-white px-8 py-3 rounded-2xl font-bold">DISTINCTION GRADE</div>
+                    </div>
+                    <div className="lg:col-span-2 space-y-6">
+                        <MetricRow label="Grammar Accuracy" score={92} color="indigo" />
+                        <MetricRow label="Vocab Richness" score={84} color="cyan" />
+                        <MetricRow label="Coherence" score={78} color="purple" />
+                        <MetricRow label="Topic Relevance" score={90} color="emerald" />
+                    </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <InsightCard title="Strengths" items={["Strong thesis clarity", "Academic vocabulary"]} color="emerald" />
+                    <InsightCard title="Weaknesses" items={["Conclusion length", "Passive voice usage"]} color="rose" />
+                    <InsightCard title="Next Steps" items={["Improve logical flow", "Vary sentence length"]} color="amber" />
+                </div>
+                <div className="text-center pt-8">
+                    <button onClick={() => navigate('dashboard')} className="btn-gradient text-white px-12 py-4 rounded-xl font-bold shadow-xl shadow-indigo-500/20 active:scale-95 transition-all">Back to Dashboard</button>
+                </div>
+            </div>
+        );
+
+        const MetricRow = ({ label, score, color }) => (
+            <div className="card-premium p-6 rounded-2xl">
+                <div className="flex justify-between items-center mb-3">
+                    <span className="font-bold">{label}</span>
+                    <span className="font-bold text-indigo-600">{score}%</span>
+                </div>
+                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div className="h-full bg-indigo-600 transition-all duration-[2s] rounded-full" style={{ width: `${score}%` }}></div>
+                </div>
+            </div>
+        );
+
+        const InsightCard = ({ title, items, color }) => (
+            <div className="card-premium p-8 rounded-3xl">
+                <h4 className="font-bold mb-6 flex items-center gap-3">
+                    <div className={`w-2 h-2 rounded-full bg-${color}-500`}></div>
+                    {title}
+                </h4>
+                <ul className="space-y-4">
+                    {items.map((it, idx) => (
+                        <li key={idx} className="flex gap-3 text-sm font-medium text-slate-500 dark:text-slate-400">
+                            <span className="text-indigo-600">•</span>
+                            {it}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        );
+
+        const TeacherDashboard = ({ user }) => (
+            <div className="fade-in space-y-12">
+                <header className="flex justify-between items-center">
+                    <div>
+                        <h2 className="text-4xl font-extrabold">Faculty Hub</h2>
+                        <p className="text-slate-500 font-medium">Monitoring Section 102B - Academic Writing</p>
+                    </div>
+                </header>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <StatBox label="Submissions" value="24" icon="📥" />
+                    <StatBox label="Avg Score" value="82%" icon="📊" />
+                    <StatBox label="Alerts" value="02" icon="⚠️" />
+                    <StatBox label="Avg Improvement" value="+4%" icon="🚀" />
+                </div>
+                <div className="card-premium rounded-[32px] p-8">
+                    <h3 className="text-xl font-bold mb-8">Class Submissions</h3>
+                    <div className="space-y-4">
+                        <TeacherRow name="Sarah Connor" title="Technological Determinism" score={94} date="2h ago" />
+                        <TeacherRow name="John Wick" title="Modern Conflict Ethics" score={78} date="5h ago" urgent={true} />
+                        <TeacherRow name="Peter Parker" title="Responisbility in Journalism" score={88} date="Yesterday" />
+                    </div>
+                </div>
+            </div>
+        );
+
+        const TeacherRow = ({ name, title, score, date, urgent }) => (
+            <div className="p-6 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/50 flex flex-wrap items-center justify-between border border-transparent hover:border-slate-100 dark:hover:border-slate-800 transition-all group cursor-pointer">
+                <div className="flex items-center gap-5">
+                    <div className="w-12 h-12 bg-slate-100 dark:bg-white/5 rounded-xl flex items-center justify-center font-bold text-indigo-600">
+                        {name.charAt(0)}
+                    </div>
+                    <div>
+                        <p className="font-bold group-hover:text-indigo-600 transition-colors uppercase tracking-tight text-sm">{name}</p>
+                        <p className="text-xs text-slate-400 font-bold">{title}</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-8">
+                    <div className="text-right hidden sm:block">
+                        <p className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">Score</p>
+                        <p className={`font-bold text-lg ${score >= 90 ? 'text-emerald-500' : 'text-indigo-600'}`}>{score}</p>
+                    </div>
+                    <button className={`px-6 py-2.5 rounded-xl font-bold text-xs ${urgent ? 'bg-red-500 text-white' : 'bg-slate-900 text-white'} shadow-lg active:scale-95 transition-all`}>
+                        {urgent ? 'REVIEW NOW' : 'DETAILS'}
+                    </button>
+                </div>
+            </div>
+        );
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
